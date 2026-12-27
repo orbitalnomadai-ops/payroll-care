@@ -2,11 +2,12 @@
   "name": "portfolio/payrollcare",
   "description": "PayrollCare HR and payroll management application",
   "type": "project",
+  "license": "proprietary",
   "require": {
     "php": ">=8.2",
     "ext-curl": "*",
     "ext-mbstring": "*",
-    "tecnickcom/tcpdf": "7.0.12"
+    "tecnickcom/tcpdf": "~7.0.12"
   },
   "config": {
     "allow-plugins": {},
