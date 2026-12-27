@@ -1,0 +1,37 @@
+vendor/
+# Node / frontend dependencies
+node_modules/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+config.local.php
+db_connect.local.php
+
+# Database dumps can contain employee identities, passwords and salary data
+*.sql
+!Database/schema-only.sql
+!Database/PHASE3_PREFLIGHT.sql
+!Database/migrations/
+!Database/migrations/*.sql
+*.sqlite
+*.db
+*.bak
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Local / generated files
+*.log
+*.pdf
+.DS_Store
+Thumbs.db
+
+# Generated employee/payroll exports and archives
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.sql.gz

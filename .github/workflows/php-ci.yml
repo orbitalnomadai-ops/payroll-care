@@ -1,0 +1,77 @@
+name: PayrollCare PHP and database checks
+
+permissions:
+  contents: read
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      PAYROLLCARE_DB_HOST: 127.0.0.1
+      PAYROLLCARE_DB_USER: root
+      PAYROLLCARE_DB_PASSWORD: root
+      PAYROLLCARE_DB_NAME: payrollcare_db
+      PAYROLLCARE_BOOTSTRAP_HR_USERNAME: CI HR Administrator
+      PAYROLLCARE_BOOTSTRAP_HR_EMAIL: phase3-hr@example.invalid
+      PAYROLLCARE_BOOTSTRAP_HR_PASSWORD: 'CI-only-test-password-ChangeMe-2026'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required SQL files are not ignored
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in Database/schema-only.sql Database/PHASE3_PREFLIGHT.sql Database/migrations/002_add_business_unique_keys.sql; do
+            if git check-ignore -q "$file"; then
+              echo "Required SQL file is ignored by .gitignore: $file" >&2
+              exit 1
+            fi
+          done
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli,curl,mbstring
+      - name: Validate and install Composer dependencies
+        run: |
+          composer validate --strict
+          composer install --no-interaction --prefer-dist --no-progress
+          composer audit --no-interaction
+      - name: Smoke-test PDF generation
+        run: php tests/pdf-library-smoke.php
+      - name: Lint first-party PHP files
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do php -l "$file"; done < <(find . -type f -name '*.php' ! -path './tcpdf/*' ! -path './vendor/*' -print0)
+      - name: Run security and payroll calculation tests
+        run: |
+          bash tests/security-smoke.sh
+          php tests/payroll-calculation-smoke.php
+          php tests/schema-contract.php
+      - name: Create test database
+        run: mysql --host=127.0.0.1 --user=root --password=root -e "CREATE DATABASE payrollcare_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+      - name: Install clean-install schema
+        run: mysql --host=127.0.0.1 --user=root --password=root payrollcare_db < Database/schema-only.sql
+      - name: Run database preflight queries
+        run: mysql --host=127.0.0.1 --user=root --password=root payrollcare_db < Database/PHASE3_PREFLIGHT.sql
+      - name: Create a temporary CI HR account
+        run: php tools/create-first-hr.php
+      - name: Run database integration smoke test
+        run: php tests/db-integration-smoke.php
